@@ -1,0 +1,12 @@
+[package]
+name = "tinyasr-api"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+tinyasr = { path = ".." }
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"
+tempfile = "3"

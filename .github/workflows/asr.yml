@@ -1,0 +1,41 @@
+name: Persian ASR image
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['api/**', '.github/workflows/asr.yml', 'src/**', 'Cargo.toml', 'models/fa.tzf.gz', 'models/silero_vad.onnx.gz']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and smoke test
+        run: |
+          set -eu
+          image=ghcr.io/mshahr1/tinyasr
+          docker build -f api/Dockerfile --label org.opencontainers.image.source=https://github.com/mshahr1/tinyasr --label org.opencontainers.image.revision=$GITHUB_SHA -t $image:$GITHUB_SHA .
+          export ASR_IMAGE=$image:$GITHUB_SHA API_KEY=$(openssl rand -hex 32)
+          cd api
+          trap 'docker compose logs; docker compose down' EXIT
+          docker compose up -d
+          base=http://127.0.0.1:18080
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS $base/health
+          docker compose exec -T tinyasr ffmpeg -loglevel error -f lavfi -i anullsrc=r=16000:cl=mono -t 1 -f wav pipe:1 > /tmp/test.wav
+          curl -fsS -H "Authorization: Bearer $API_KEY" -F file=@/tmp/test.wav -F model=tinyasr-fa $base/v1/audio/transcriptions > /tmp/response.json
+          jq -e '.text | type == "string"' /tmp/response.json
+      - name: Publish to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image=ghcr.io/mshahr1/tinyasr
+          docker push $image:$GITHUB_SHA
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            docker tag $image:$GITHUB_SHA $image:latest
+            docker push $image:latest
+          fi

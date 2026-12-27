@@ -1,0 +1,16 @@
+services:
+  tinyasr:
+    image: ${ASR_IMAGE:-ghcr.io/mshahr1/tinyasr:latest}
+    restart: unless-stopped
+    init: true
+    ports:
+      - '127.0.0.1:${ASR_PORT:-18080}:8000'
+    environment:
+      API_KEY: ${API_KEY:?Set API_KEY in api/.env}
+    cpus: 2.0
+    mem_limit: 512m
+    read_only: true
+    tmpfs:
+      - /tmp:size=80m,mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
