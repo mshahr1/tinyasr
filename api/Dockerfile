@@ -20,8 +20,11 @@ RUN cd ffmpeg-*/ && ./configure --disable-everything --disable-autodetect --enab
     --enable-demuxer=matroska,ogg,wav,mp3,flac,aac,mov,amr \
     --enable-parser=opus,vorbis,flac,mpegaudio,aac,aac_latm \
     --enable-decoder=opus,vorbis,flac,mp3,mp3float,aac,aac_latm,alac,amrnb,amrwb,pcm_u8,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_f64le,pcm_mulaw,pcm_alaw \
-    --enable-encoder=pcm_f32le,pcm_s16le --enable-muxer=f32le,wav && \
-    make -j2 ffmpeg && install -s ffmpeg /usr/local/bin/ffmpeg
+    --enable-encoder=pcm_f32le,pcm_s16le --enable-muxer=pcm_f32le,wav && \
+    make -j2 ffmpeg && install -s ffmpeg /usr/local/bin/ffmpeg && \
+    ffmpeg -v error -f lavfi -i anullsrc=r=16000:cl=mono -t 1 -f wav pipe:1 > /tmp/test.wav && \
+    ffmpeg -nostdin -v error -protocol_whitelist pipe -format_whitelist wav -i pipe:0 -ac 1 -ar 16000 -f f32le pipe:1 < /tmp/test.wav > /tmp/test.pcm && \
+    test "$(wc -c < /tmp/test.pcm)" -eq 64000
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends curl zlib1g && rm -rf /var/lib/apt/lists/*
