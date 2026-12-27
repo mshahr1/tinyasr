@@ -1,16 +1,33 @@
 services:
   tinyasr:
     image: ${ASR_IMAGE:-ghcr.io/mshahr1/tinyasr:latest}
-    restart: unless-stopped
-    init: true
     ports:
-      - '127.0.0.1:${ASR_PORT:-18080}:8000'
+      - '127.0.0.1:18080:8000' # host IP : host port : container port
     environment:
-      API_KEY: ${API_KEY:?Set API_KEY in api/.env}
+      API_KEY: ${API_KEY:?Set API_KEY in .env}
+      ASR_THREADS: '2'
+      ASR_BEAM_SIZE: '4'
+      MAX_UPLOAD_MB: '50' # multipart request in MiB; keep below /tmp size
+      MAX_AUDIO_SECONDS: '1800'
+      FFMPEG_THREADS: '1'
+      FFMPEG_TIMEOUT: '180' # wall seconds
+      LOG_LEVEL: info # info or error
     cpus: 2.0
     mem_limit: 512m
+    restart: unless-stopped
+    init: true
     read_only: true
     tmpfs:
       - /tmp:size=80m,mode=1777,noexec,nosuid,nodev
     cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: local
+      options:
+        max-size: '5m'
+        max-file: '3'

@@ -8,8 +8,24 @@ RUN cargo build -j 2 --release --manifest-path api/Cargo.toml
 COPY models/fa.tzf.gz models/silero_vad.onnx.gz /models/
 RUN gzip -d /models/*.gz
 
+FROM debian:bookworm-slim AS audio
+WORKDIR /build
+RUN printf '%s\n' 'deb-src http://deb.debian.org/debian bookworm main' 'deb-src http://deb.debian.org/debian-security bookworm-security main' > /etc/apt/sources.list.d/source.list && \
+    apt-get update && apt-get install -y --no-install-recommends build-essential nasm xz-utils zlib1g-dev && \
+    apt-get source ffmpeg
+RUN cd ffmpeg-*/ && ./configure --disable-everything --disable-autodetect --enable-zlib \
+    --disable-doc --disable-debug --disable-network --disable-ffplay --disable-ffprobe \
+    --enable-ffmpeg --enable-protocol=pipe --enable-indev=lavfi \
+    --enable-filter=anullsrc,anull,aformat,aresample,atrim,asetpts \
+    --enable-demuxer=matroska,ogg,wav,mp3,flac,aac,mov,amr \
+    --enable-parser=opus,vorbis,flac,mpegaudio,aac,aac_latm \
+    --enable-decoder=opus,vorbis,flac,mp3,mp3float,aac,aac_latm,alac,amrnb,amrwb,pcm_u8,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_f64le,pcm_mulaw,pcm_alaw \
+    --enable-encoder=pcm_f32le,pcm_s16le --enable-muxer=f32le,wav && \
+    make -j2 ffmpeg && install -s ffmpeg /usr/local/bin/ffmpeg
+
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl zlib1g && rm -rf /var/lib/apt/lists/*
+COPY --from=audio /usr/local/bin/ffmpeg /usr/local/bin/ffmpeg
 COPY --from=build /src/api/target/release/tinyasr-api /usr/local/bin/
 COPY --from=build /models /models
 COPY LICENSE /usr/share/doc/tinyasr/LICENSE
