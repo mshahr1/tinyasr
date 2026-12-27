@@ -10,7 +10,7 @@ RUN gzip -d /models/*.gz
 
 FROM debian:bookworm-slim AS audio
 WORKDIR /build
-RUN printf '%s\n' 'deb-src http://deb.debian.org/debian bookworm main' 'deb-src http://deb.debian.org/debian-security bookworm-security main' > /etc/apt/sources.list.d/source.list && \
+RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources && \
     apt-get update && apt-get install -y --no-install-recommends build-essential nasm xz-utils zlib1g-dev && \
     apt-get source ffmpeg
 RUN cd ffmpeg-*/ && ./configure --disable-everything --disable-autodetect --enable-zlib \
